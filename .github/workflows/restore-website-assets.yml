@@ -1,0 +1,42 @@
+name: Restore academic website assets
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - '.github/workflows/restore-website-assets.yml'
+permissions:
+  contents: write
+jobs:
+  restore:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          ref: main
+      - name: Recover website assets from the original upload
+        shell: bash
+        run: |
+          set -euo pipefail
+          git show d6181ec82a3f26d93d716024b667c5b36bc94197:frimpongm1_GitHub_Pages.zip > "$RUNNER_TEMP/website.zip"
+          python - <<'PY'
+          import zipfile
+          from pathlib import Path
+          import os
+          expected = ['lab.jpg','dyme-bubble-wrap.png','brightwood-charging.png','bar-graph.jpg','pythagoras.jpg','brain-digital.jpg','brain-print.jpg','tree.jpg','branch-print.jpg','sculptures.jpg','dome.jpg','tower.jpg','eye.jpg','branch-engraving.jpg','neuron-metal.jpg','cabinet-process.jpg','outreach-2.jpg','Michael_Frimpong_CV.docx']
+          with zipfile.ZipFile(Path(os.environ['RUNNER_TEMP'])/'website.zip') as z:
+              for name in expected:
+                  p = Path('assets')/name
+                  if not p.exists():
+                      data = z.read(p.as_posix())
+                      assert data
+                      p.parent.mkdir(exist_ok=True)
+                      p.write_bytes(data)
+          PY
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add assets
+          if ! git diff --cached --quiet; then
+            git commit -m "Restore academic portfolio photographs and CV"
+            git push origin main
+          fi
